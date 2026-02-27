@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pharmacotherapy — Study Hub</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #141720;
+      --surface2: #1c2030;
+      --border: #2a2f42;
+      --accent: #c8a96e;
+      --accent2: #7eb8a4;
+      --text: #e8e4dc;
+      --muted: #7a8099;
+      --danger: #e07070;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: .5;
+    }
+
+    /* ── LAYOUT ── */
+    .app { display: flex; height: 100vh; overflow: hidden; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform .3s ease;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #c8a96e22, #7eb8a422);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+    }
+
+    .logo-badge svg { width:13px; height:13px; }
+
+    .sidebar-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px;
+      line-height: 1.2;
+      color: var(--text);
+    }
+
+    .sidebar-title span { color: var(--accent); font-style: italic; }
+
+    .sidebar-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: .04em;
+    }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      margin: 18px 16px;
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 18px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      background: transparent;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.dragging {
+      border-color: var(--accent);
+      background: #c8a96e0a;
+    }
+
+    .upload-zone input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .upload-icon {
+      width: 36px; height: 36px;
+      margin: 0 auto 10px;
+      background: var(--surface2);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .upload-icon svg { width:18px; height:18px; stroke: var(--accent); }
+
+    .upload-text { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .upload-text strong { color: var(--accent); font-weight: 500; }
+
+    /* ── FILE LIST ── */
+    .section-label {
+      padding: 10px 20px 6px;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 10px 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background .15s;
+      position: relative;
+      animation: slideIn .25s ease forwards;
+      opacity: 0;
+    }
+
+    @keyframes slideIn {
+      from { opacity:0; transform: translateX(-10px); }
+      to   { opacity:1; transform: translateX(0); }
+    }
+
+    .file-item:hover { background: var(--surface2); }
+    .file-item.active { background: #c8a96e15; }
+    .file-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 20%; bottom: 20%;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+
+    .file-icon {
+      width: 32px; height: 40px;
+      background: var(--surface2);
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-icon::after {
+      content: 'PDF';
+      font-size: 7px;
+      font-family: 'DM Mono', monospace;
+      font-weight: 400;
+      color: var(--danger);
+      letter-spacing: .05em;
+    }
+
+    .file-info { flex: 1; min-width: 0; }
+    .file-name {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-item.active .file-name { color: var(--accent); }
+    .file-size { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .file-delete {
+      opacity: 0;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      color: var(--muted);
+      transition: color .15s, opacity .15s;
+      flex-shrink: 0;
+    }
+
+    .file-item:hover .file-delete { opacity: 1; }
+    .file-delete:hover { color: var(--danger); }
+    .file-delete svg { width: 14px; height: 14px; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      padding: 30px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    /* ── MAIN VIEWER ── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* ── TOOLBAR ── */
+    .toolbar {
+      height: 56px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 12px;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .toolbar-title {
+      flex: 1;
+      font-family: 'Playfair Display', serif;
+      font-size: 15px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toolbar-title em { color: var(--muted); font-style: normal; font-size: 13px; margin-left: 8px; font-family: 'DM Sans', sans-serif; }
+
+    .btn-group { display: flex; align-items: center; gap: 4px; }
+
+    .btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .btn:hover { background: var(--border); border-color: var(--muted); }
+    .btn.accent { border-color: var(--accent); color: var(--accent); }
+    .btn.accent:hover { background: #c8a96e18; }
+    .btn svg { width:15px; height:15px; }
+
+    .page-info {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+
+    .zoom-val {
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+      color: var(--muted);
+      min-width: 44px;
+      text-align: center;
+    }
+
+    /* ── VIEWER AREA ── */
+    .viewer-area {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      padding: 32px 24px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      position: relative;
+    }
+
+    /* ── WELCOME SCREEN ── */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+      flex: 1;
+      max-width: 480px;
+      margin: auto;
+    }
+
+    .welcome-icon {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #c8a96e22, #7eb8a422);
+      border: 1px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .welcome-icon svg { width: 36px; height: 36px; stroke: var(--accent); }
+
+    .welcome h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 28px;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .welcome h2 em { color: var(--accent); font-style: italic; }
+
+    .welcome p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+    .welcome-steps {
+      display: flex; gap: 12px; margin-top: 8px;
+    }
+
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: left;
+      flex: 1;
+    }
+
+    .step-num {
+      font-size: 10px;
+      font-family: 'DM Mono', monospace;
+      color: var(--accent);
+      letter-spacing: .1em;
+      margin-bottom: 6px;
+    }
+
+    .step p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    /* ── PDF EMBED ── */
+    #pdf-embed {
+      width: 100%;
+      max-width: 900px;
+      height: 100%;
+      min-height: 600px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 60px #00000060;
+      background: #fff;
+      display: none;
+    }
+
+    /* ── PDF.JS canvas viewer ── */
+    #canvas-viewer {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      max-width: 900px;
+    }
+
+    .pdf-page-wrapper {
+      box-shadow: 0 8px 40px #00000055;
+      border-radius: 6px;
+      overflow: hidden;
+      line-height: 0;
+    }
+
+    .pdf-page-wrapper canvas {
+      display: block;
+      border-radius: 6px;
+    }
+
+    /* ── LOADING ── */
+    .loading {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      margin: auto;
+    }
+
+    .spinner {
+      width: 36px; height: 36px;
+      border: 2.5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 700px) {
+      .sidebar { width: 260px; position: absolute; z-index: 100; height: 100%; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .welcome-steps { flex-direction: column; }
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 13px;
+      color: var(--text);
+      box-shadow: 0 10px 30px #00000060;
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all .3s ease;
+      z-index: 10000;
+      max-width: 320px;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ════ SIDEBAR ════ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Study Hub
+      </div>
+      <h1 class="sidebar-title">Pharmaco<span>therapy</span></h1>
+      <p class="sidebar-sub">อัปโหลดและอ่าน PDF ในที่เดียว</p>
+    </div>
+
+    <!-- Upload -->
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="file-input" accept=".pdf" multiple />
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      </div>
+      <div class="upload-text">
+        <strong>คลิกหรือลากไฟล์ PDF</strong><br>
+        มาวางที่นี่ได้เลย
+      </div>
+    </div>
+
+    <!-- File List -->
+    <div class="section-label">ไฟล์ของคุณ</div>
+    <div class="file-list" id="file-list">
+      <div class="empty-state" id="empty-state">
+        ยังไม่มีไฟล์<br>อัปโหลด PDF เพื่อเริ่มอ่าน
+      </div>
+    </div>
+  </aside>
+
+  <!-- ════ MAIN ════ -->
+  <main class="main">
+
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar">
+      <button class="btn" id="menu-btn" title="Toggle Sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="toolbar-title" id="toolbar-title">
+        Pharmacotherapy Study Hub
+      </div>
+      <div class="btn-group" id="pdf-controls" style="display:none">
+        <button class="btn" id="prev-page" title="หน้าก่อน">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span class="page-info" id="page-info">1 / 1</span>
+        <button class="btn" id="next-page" title="หน้าถัดไป">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <div style="width:1px; height:20px; background:var(--border); margin:0 4px"></div>
+        <button class="btn" id="zoom-out" title="ย่อ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+        </button>
+        <span class="zoom-val" id="zoom-val">100%</span>
+        <button class="btn" id="zoom-in" title="ขยาย">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/><line x1="11" y1="8" x2="11" y2="14"/></svg>
+        </button>
+        <div style="width:1px; height:20px; background:var(--border); margin:0 4px"></div>
+        <button class="btn accent" id="fullscreen-btn" title="Fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Viewer -->
+    <div class="viewer-area" id="viewer-area">
+
+      <!-- Welcome -->
+      <div class="welcome" id="welcome-screen">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <h2>เริ่มต้น<em>อ่าน</em><br>Pharmacotherapy</h2>
+        <p>อัปโหลดไฟล์ PDF จาก Sidebar ด้านซ้าย<br>แล้วเปิดอ่านได้ทันทีในหน้านี้</p>
+        <div class="welcome-steps">
+          <div class="step">
+            <div class="step-num">01 — อัปโหลด</div>
+            <p>คลิกหรือลากไฟล์ PDF มาวางใน sidebar ด้านซ้าย</p>
+          </div>
+          <div class="step">
+            <div class="step-num">02 — เลือก</div>
+            <p>คลิกชื่อไฟล์เพื่อเปิดอ่านทันที</p>
+          </div>
+          <div class="step">
+            <div class="step-num">03 — อ่าน</div>
+            <p>ใช้ปุ่ม ← → เพื่อพลิกหน้า และ zoom เพื่อขยาย</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <span>กำลังโหลด PDF…</span>
+      </div>
+
+      <!-- Canvas Viewer -->
+      <div id="canvas-viewer"></div>
+
+    </div>
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  let files = [];
+  let currentFileIndex = -1;
+  let pdfDoc = null;
+  let currentPage = 1;
+  let scale = 1.5;
+  let rendering = false;
+
+  const fileInput = document.getElementById('file-input');
+  const uploadZone = document.getElementById('upload-zone');
+  const fileList = document.getElementById('file-list');
+  const emptyState = document.getElementById('empty-state');
+  const welcomeScreen = document.getElementById('welcome-screen');
+  const loading = document.getElementById('loading');
+  const canvasViewer = document.getElementById('canvas-viewer');
+  const pageInfo = document.getElementById('page-info');
+  const zoomVal = document.getElementById('zoom-val');
+  const pdfControls = document.getElementById('pdf-controls');
+  const toolbarTitle = document.getElementById('toolbar-title');
+  const menuBtn = document.getElementById('menu-btn');
+  const sidebar = document.getElementById('sidebar');
+  const toast = document.getElementById('toast');
+
+  // Toast
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  // Menu toggle (mobile)
+  menuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+
+  // Drag & Drop
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragging'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragging'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragging');
+    const dropped = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+    if (dropped.length) addFiles(dropped);
+    else showToast('⚠️ รองรับเฉพาะไฟล์ PDF เท่านั้น');
+  });
+
+  fileInput.addEventListener('change', e => {
+    addFiles(Array.from(e.target.files));
+    e.target.value = '';
+  });
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function addFiles(newFiles) {
+    newFiles.forEach(f => {
+      if (files.find(x => x.name === f.name && x.size === f.size)) return;
+      files.push(f);
+    });
+    renderFileList();
+    if (currentFileIndex === -1 && files.length > 0) openFile(0);
+    showToast(`✓ เพิ่ม ${newFiles.length} ไฟล์แล้ว`);
+  }
+
+  function renderFileList() {
+    fileList.innerHTML = '';
+    if (files.length === 0) {
+      fileList.appendChild(emptyState);
+      return;
+    }
+    files.forEach((f, i) => {
+      const item = document.createElement('div');
+      item.className = 'file-item' + (i === currentFileIndex ? ' active' : '');
+      item.style.animationDelay = (i * 0.04) + 's';
+      item.innerHTML = `
+        <div class="file-icon"></div>
+        <div class="file-info">
+          <div class="file-name" title="${f.name}">${f.name}</div>
+          <div class="file-size">${formatSize(f.size)}</div>
+        </div>
+        <button class="file-delete" title="ลบ" data-idx="${i}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      `;
+      item.addEventListener('click', e => {
+        if (e.target.closest('.file-delete')) return;
+        openFile(i);
+      });
+      item.querySelector('.file-delete').addEventListener('click', e => {
+        e.stopPropagation();
+        deleteFile(i);
+      });
+      fileList.appendChild(item);
+    });
+  }
+
+  function deleteFile(i) {
+    files.splice(i, 1);
+    if (currentFileIndex === i) {
+      currentFileIndex = -1;
+      pdfDoc = null;
+      showWelcome();
+    } else if (currentFileIndex > i) {
+      currentFileIndex--;
+    }
+    renderFileList();
+    showToast('🗑 ลบไฟล์แล้ว');
+  }
+
+  function showWelcome() {
+    welcomeScreen.style.display = 'flex';
+    loading.style.display = 'none';
+    canvasViewer.style.display = 'none';
+    pdfControls.style.display = 'none';
+    toolbarTitle.textContent = 'Pharmacotherapy Study Hub';
+  }
+
+  async function openFile(i) {
+    currentFileIndex = i;
+    currentPage = 1;
+    renderFileList();
+
+    welcomeScreen.style.display = 'none';
+    canvasViewer.style.display = 'none';
+    loading.style.display = 'flex';
+    pdfControls.style.display = 'none';
+    toolbarTitle.innerHTML = files[i].name + '<em>' + formatSize(files[i].size) + '</em>';
+
+    try {
+      const arrayBuffer = await files[i].arrayBuffer();
+      pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      loading.style.display = 'none';
+      canvasViewer.style.display = 'flex';
+      pdfControls.style.display = 'flex';
+      scale = 1.5;
+      zoomVal.textContent = Math.round(scale * 100 / 1.5 * 100) + '%';
+      await renderAllPages();
+    } catch(err) {
+      loading.style.display = 'none';
+      showWelcome();
+      showToast('❌ ไม่สามารถเปิดไฟล์นี้ได้');
+      console.error(err);
+    }
+  }
+
+  async function renderAllPages() {
+    canvasViewer.innerHTML = '';
+    const totalPages = pdfDoc.numPages;
+    pageInfo.textContent = `${currentPage} / ${totalPages}`;
+
+    for (let p = 1; p <= totalPages; p++) {
+      const page = await pdfDoc.getPage(p);
+      const viewport = page.getViewport({ scale });
+      const wrapper = document.createElement('div');
+      wrapper.className = 'pdf-page-wrapper';
+      wrapper.id = 'page-' + p;
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      wrapper.appendChild(canvas);
+      canvasViewer.appendChild(wrapper);
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+    }
+  }
+
+  // Page nav
+  function scrollToPage(p) {
+    const el = document.getElementById('page-' + p);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    currentPage = p;
+    pageInfo.textContent = `${p} / ${pdfDoc.numPages}`;
+  }
+
+  document.getElementById('prev-page').addEventListener('click', () => {
+    if (!pdfDoc || currentPage <= 1) return;
+    scrollToPage(currentPage - 1);
+  });
+
+  document.getElementById('next-page').addEventListener('click', () => {
+    if (!pdfDoc || currentPage >= pdfDoc.numPages) return;
+    scrollToPage(currentPage + 1);
+  });
+
+  // Zoom
+  document.getElementById('zoom-in').addEventListener('click', async () => {
+    if (!pdfDoc) return;
+    scale = Math.min(scale + 0.25, 4);
+    zoomVal.textContent = Math.round(scale / 1.5 * 100) + '%';
+    await renderAllPages();
+  });
+
+  document.getElementById('zoom-out').addEventListener('click', async () => {
+    if (!pdfDoc) return;
+    scale = Math.max(scale - 0.25, 0.5);
+    zoomVal.textContent = Math.round(scale / 1.5 * 100) + '%';
+    await renderAllPages();
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    if (!pdfDoc) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      if (currentPage < pdfDoc.numPages) scrollToPage(currentPage + 1);
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      if (currentPage > 1) scrollToPage(currentPage - 1);
+    }
+  });
+
+  // Scroll observer → update current page indicator
+  const viewerArea = document.getElementById('viewer-area');
+  viewerArea.addEventListener('scroll', () => {
+    if (!pdfDoc) return;
+    for (let p = 1; p <= pdfDoc.numPages; p++) {
+      const el = document.getElementById('page-' + p);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.top >= 0 && rect.top < window.innerHeight * 0.6) {
+        currentPage = p;
+        pageInfo.textContent = `${p} / ${pdfDoc.numPages}`;
+        break;
+      }
+    }
+  });
+
+  // Fullscreen
+  document.getElementById('fullscreen-btn').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+    } else {
+      document.exitFullscreen();
+    }
+  });
+</script>
+</body>
+</html>
